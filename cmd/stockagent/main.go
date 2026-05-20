@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/richrichrihc/stock-agent/internal/api"
 	"github.com/richrichrihc/stock-agent/internal/agent"
 	"github.com/richrichrihc/stock-agent/internal/config"
 	"github.com/richrichrihc/stock-agent/internal/db"
@@ -105,8 +106,22 @@ func main() {
 	}
 	defer sched.Stop()
 
-	// 如果配置了个人微信，则阻塞启动；否则等待信号即可。
 	router := session.New(repo, ag, mc, registry)
+
+	if strings.EqualFold(cfg.WeChat.Mode, "clawbot") {
+		apiSrv := api.NewServer(api.Config{
+			Listen:   cfg.WeChat.ClawBot.Listen,
+			APIToken: cfg.WeChat.ClawBot.APIToken,
+		}, router)
+		go func() {
+			if err := apiSrv.ListenAndServe(ctx); err != nil && err != context.Canceled {
+				log.Printf("[clawbot] API 退出: %v", err)
+			}
+		}()
+		log.Println("[clawbot] 请按 integrations/openclaw/README.md 配置 OpenClaw 微信插件并扫码绑定")
+	}
+
+	// 个人微信（openwechat）在独立 goroutine 中运行。
 	if strings.EqualFold(cfg.WeChat.Mode, "personal") {
 		go func() {
 			personalCfg := wechat.PersonalConfig{
@@ -160,7 +175,7 @@ func buildNotifier(cfg *config.Config, _ *repository.Repository, _ *agent.Agent,
 	_ market.Client, _ *skill.Registry) notify.Notifier {
 	notifiers := []notify.Notifier{}
 	switch strings.ToLower(cfg.WeChat.Mode) {
-	case "work_webhook":
+	case "work_webhook", "clawbot":
 		if cfg.WeChat.WebhookURL != "" {
 			notifiers = append(notifiers, wechat.NewWorkWebhook(cfg.WeChat.WebhookURL))
 		}

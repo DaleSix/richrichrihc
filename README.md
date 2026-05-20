@@ -7,7 +7,7 @@
 - 📋 **股票管理**：股票列表 / 关注开关 / 软删除 / 跟踪元数据全部入库（SQLite 默认）。
 - ⏰ **定时调度**：盘前分析、开盘判定、午盘小结、收盘复盘、每日总结，CRON 可定制。
 - 👀 **实时盯盘**：交易时段定时抓取行情，自动识别异动 / 止盈 / 止损 / 追踪止损信号。
-- 💬 **微信交互**：支持企业微信群机器人 Webhook、个人微信（openwechat 扫码登录）两种通道。
+- 💬 **微信交互**：推荐 **ClawBot（OpenClaw 微信插件）**；另支持企业微信群 Webhook、个人号 openwechat（不推荐主号）。
 - 🗄 **完整数据沉淀**：股票、行情、K 线、分析记录、技能子结果、交易信号全部落库，便于回溯。
 
 > ⚠️ 投资有风险，本项目只用于研究与学习，所有结论不构成投资建议。
@@ -33,7 +33,9 @@
 │   ├── scheduler/           // 定时调度
 │   ├── session/             // IM 指令路由
 │   ├── skill/               // 分析技能（technical/valuation/momentum/risk）
-│   └── wechat/              // 微信通道（个人 / 企业群机器人）
+│   ├── wechat/              // 微信通道（个人 / 企业群机器人）
+│   └── api/                 // ClawBot 接入（OpenAI 兼容 HTTP）
+├── integrations/openclaw/   // ClawBot 配置示例与接入文档
 └── Makefile
 ```
 
@@ -44,7 +46,7 @@
 ### 1. 准备环境
 
 - Go 1.22+
-- 一个 OpenAI 兼容 API Key（推荐 DeepSeek / Kimi / 通义千问，国内可直连）
+- 一个 OpenAI 兼容 API Key（如 [GPTsAPI](https://api.gptsapi.net)、DeepSeek、Kimi、通义千问等）
 - 可选：企业微信群机器人 Webhook URL
 
 ### 2. 配置
@@ -56,6 +58,16 @@ export WECHAT_WEBHOOK_URL="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=
 ```
 
 按需修改 `configs/config.yaml`：`llm.base_url`、`market.realtime_interval_seconds`、`risk.*`、`schedule.*` 等。
+
+GPTsAPI 示例（与 OpenAI `/v1/chat/completions` 协议一致）：
+
+```yaml
+llm:
+  base_url: "https://api.gptsapi.net/v1"   # 也可只写 https://api.gptsapi.net，加载时会自动补 /v1
+  api_key: "${LLM_API_KEY}"
+  model: "gpt-5.4"
+  # 勿配置 temperature：gpt-5.x 等推理模型固定为 1，传 0.3 会报错
+```
 
 ### 3. 编译运行
 
@@ -71,7 +83,22 @@ make test                                                # 跑单元测试
 
 ## 微信使用方式
 
-### 企业微信群机器人（推荐）
+### 微信 ClawBot（推荐，独立机器人对话）
+
+通过微信官方 ClawBot 插件 + [OpenClaw](https://docs.openclaw.ai/channels/wechat) 接入，**不会登录你的日常主号**，而是在微信里出现一个可对话的 Bot 联系人。
+
+1. `configs/config.yaml` 设置 `wechat.mode: clawbot` 并启动 `./bin/stockagent`
+2. 按 [integrations/openclaw/README.md](integrations/openclaw/README.md) 安装 OpenClaw 微信插件、合并 `openclaw.example.json`、`openclaw channels login` 扫码绑定
+
+```yaml
+wechat:
+  mode: clawbot
+  clawbot:
+    listen: "127.0.0.1:8787"
+    api_token: "${STOCK_AGENT_API_TOKEN}"
+```
+
+### 企业微信群机器人（仅推送）
 
 在 `configs/config.yaml` 中：
 
@@ -85,9 +112,9 @@ Stock Agent 会主动把：
 
 - 启动状态、定时分析报告、止盈/止损/异动等交易信号
 
-通过群机器人 Markdown 消息推送到指定群聊。
+通过群机器人 Markdown 消息推送到指定群聊。可与 `clawbot` 叠加（`clawbot` + `webhook_url`）用于告警推送。
 
-### 个人微信（openwechat 扫码）
+### 个人微信（openwechat 扫码，不推荐主号）
 
 ```yaml
 wechat:

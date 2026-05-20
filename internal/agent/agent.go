@@ -42,13 +42,17 @@ func New(ctx context.Context, cfg config.LLMConfig, deps *ToolDeps) (*Agent, err
 		return nil, errors.New("agent deps incomplete")
 	}
 
-	chatModel, err := openaimodel.NewChatModel(ctx, &openaimodel.ChatModelConfig{
-		BaseURL:     cfg.BaseURL,
-		APIKey:      cfg.APIKey,
-		Model:       cfg.Model,
-		Timeout:     cfg.LLMTimeout(),
-		Temperature: &cfg.Temperature,
-	})
+	modelCfg := &openaimodel.ChatModelConfig{
+		BaseURL: cfg.BaseURL,
+		APIKey:  cfg.APIKey,
+		Model:   cfg.Model,
+		Timeout: cfg.LLMTimeout(),
+	}
+	if cfg.Temperature != nil {
+		modelCfg.Temperature = cfg.Temperature
+	}
+
+	chatModel, err := openaimodel.NewChatModel(ctx, modelCfg)
 	if err != nil {
 		return nil, fmt.Errorf("init chat model: %w", err)
 	}
