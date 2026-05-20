@@ -42,7 +42,8 @@ type LLMConfig struct {
 	BaseURL        string  `yaml:"base_url"`
 	APIKey         string  `yaml:"api_key"`
 	Model          string  `yaml:"model"`
-	Temperature    float32 `yaml:"temperature"`
+	// Temperature 采样温度；省略则不传给 API（gpt-5.x 等推理模型要求使用服务端默认值）。
+	Temperature *float32 `yaml:"temperature,omitempty"`
 	TimeoutSeconds int     `yaml:"timeout_seconds"`
 	MaxStep        int     `yaml:"max_step"`
 }
@@ -72,8 +73,16 @@ type ScheduleConfig struct {
 type WeChatConfig struct {
 	Mode       string             `yaml:"mode"`
 	WebhookURL string             `yaml:"webhook_url"`
+	ClawBot    ClawBotConfig      `yaml:"clawbot"`
 	Personal   PersonalWeChat     `yaml:"personal"`
 	Notify     WeChatNotifyTarget `yaml:"notify"`
+}
+
+// ClawBotConfig 通过 OpenClaw 微信插件（ClawBot）接入时的本地 HTTP API 配置。
+// Stock Agent 暴露 OpenAI 兼容接口，由 OpenClaw Gateway 转发微信消息。
+type ClawBotConfig struct {
+	Listen   string `yaml:"listen"`
+	APIToken string `yaml:"api_token"`
 }
 
 type PersonalWeChat struct {
@@ -109,6 +118,26 @@ func (l LLMConfig) LLMTimeout() time.Duration {
 		return 60 * time.Second
 	}
 	return time.Duration(l.TimeoutSeconds) * time.Second
+}
+
+// NormalizeLLMBaseURL 规范化 OpenAI 兼容 API 的 base_url。
+//
+// 底层客户端会在 base_url 后拼接 /chat/completions，因此应配置到 /v1 层级，例如：
+//   - https://api.gptsapi.net/v1
+//   - https://api.deepseek.com/v1
+//
+// 也接受省略 /v1 或误填完整路径的写法，加载配置时会自动修正。
+func NormalizeLLMBaseURL(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimRight(s, "/")
+	if strings.HasSuffix(s, "/chat/completions") {
+		s = strings.TrimSuffix(s, "/chat/completions")
+		s = strings.TrimRight(s, "/")
+	}
+	if !strings.HasSuffix(s, "/v1") {
+		s += "/v1"
+	}
+	return s
 }
 
 var envPlaceholder = regexp.MustCompile(`\$\{([A-Z0-9_]+)\}`)
@@ -159,6 +188,9 @@ func applyDefaults(c *Config) {
 	if c.LLM.MaxStep <= 0 {
 		c.LLM.MaxStep = 12
 	}
+	if c.LLM.BaseURL != "" {
+		c.LLM.BaseURL = NormalizeLLMBaseURL(c.LLM.BaseURL)
+	}
 	if c.Market.Provider == "" {
 		c.Market.Provider = "tencent"
 	}
@@ -173,6 +205,9 @@ func applyDefaults(c *Config) {
 	}
 	if c.WeChat.Mode == "" {
 		c.WeChat.Mode = "none"
+	}
+	if strings.EqualFold(c.WeChat.Mode, "clawbot") && c.WeChat.ClawBot.Listen == "" {
+		c.WeChat.ClawBot.Listen = "127.0.0.1:8787"
 	}
 }
 

@@ -12,12 +12,13 @@ database:
   dsn: "data/stock.db"      # sqlite 文件路径，或 MySQL DSN
   log_sql: false
 
-# LLM 配置（兼容 OpenAI 协议：OpenAI / DeepSeek / Kimi / 通义 / 智谱等）
+# LLM 配置（兼容 OpenAI 协议：GPTsAPI / OpenAI / DeepSeek / Kimi / 通义 / 智谱等）
+# GPTsAPI 示例：https://api.gptsapi.net/v1/chat/completions （配置里写到 /v1 即可）
 llm:
-  base_url: "https://api.deepseek.com/v1"
-  api_key: "${LLM_API_KEY}"   # 支持环境变量替换
-  model: "deepseek-chat"
-  temperature: 0.3
+  base_url: "https://api.gptsapi.net/v1"
+  api_key: "${LLM_API_KEY}"   # GPTsAPI 控制台获取的 API Key，支持环境变量替换
+  model: "gpt-5.4"
+  # temperature: 0.3   # gpt-5.x 等推理模型禁止自定义 temperature，请省略此项
   timeout_seconds: 120
   max_step: 16                # ReAct 最大迭代步数
 
@@ -45,15 +46,21 @@ schedule:
 
 # 微信消息通道
 wechat:
-  mode: "work_webhook"       # personal | work_webhook | none
-  # 企业微信群机器人 Webhook（mode=work_webhook 时使用）
+  # clawbot：推荐。微信 ClawBot + OpenClaw 插件，见 integrations/openclaw/README.md
+  # work_webhook：企业微信群机器人（仅推送，无私聊）
+  # personal：openwechat 登录个人号（不推荐主号扫码）
+  # none：不启用微信
+  mode: "clawbot"
+  clawbot:
+    listen: "127.0.0.1:8787"
+    api_token: "${STOCK_AGENT_API_TOKEN}"
+  # 企业微信群机器人（clawbot 模式下可选，用于定时任务告警推送）
   webhook_url: "${WECHAT_WEBHOOK_URL}"
-  # 个人微信（mode=personal 时使用 openwechat 扫码登录）
+  # 个人微信（mode=personal 时使用 openwechat，会登录扫码的那个微信号）
   personal:
     hot_login_file: "data/wechat.hot"
-    listen_groups: []        # 监听的群名称
-    listen_friends: []       # 监听的好友昵称/备注
-  # 接收推送的目标（个人模式生效）
+    listen_groups: []
+    listen_friends: []
   notify:
     groups: []
     users: []

@@ -1,0 +1,39 @@
+{
+  "models": {
+    "providers": {
+      "stock-agent": {
+        "baseUrl": "http://127.0.0.1:8787/v1",
+        "apiKey": "REPLACE_WITH_STOCK_AGENT_API_TOKEN",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "stock-agent",
+            "name": "Stock Agent",
+            "reasoning": false,
+            "input": ["text"],
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": "stock-agent/stock-agent",
+      "systemPromptOverride": "你是微信里的 A 股助手。用户每条消息会由 Stock Agent 后端处理；请把用户原文交给模型并原样返回模型输出，不要编造行情。"
+    }
+  },
+  "plugins": {
+    "entries": {
+      "openclaw-weixin": {
+        "enabled": true
+      }
+    }
+  },
+  "channels": {
+    "openclaw-weixin": {
+      "botAgent": "StockAgent/1.0.0 (channel=weixin)"
+    }
+  }
+}
