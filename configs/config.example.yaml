@@ -1,0 +1,59 @@
+# Stock Analysis Agent 配置示例
+# 复制为 configs/config.yaml 后填写实际值
+
+app:
+  name: "stock-agent"
+  timezone: "Asia/Shanghai"
+  log_level: "info"
+
+# 数据库配置：默认 SQLite，便于本地运行；生产推荐 MySQL/Postgres
+database:
+  driver: "sqlite"          # sqlite | mysql | postgres
+  dsn: "data/stock.db"      # sqlite 文件路径，或 MySQL DSN
+  log_sql: false
+
+# LLM 配置（兼容 OpenAI 协议：OpenAI / DeepSeek / Kimi / 通义 / 智谱等）
+llm:
+  base_url: "https://api.deepseek.com/v1"
+  api_key: "${LLM_API_KEY}"   # 支持环境变量替换
+  model: "deepseek-chat"
+  temperature: 0.3
+  timeout_seconds: 120
+  max_step: 16                # ReAct 最大迭代步数
+
+# A 股行情数据源
+market:
+  provider: "tencent"         # tencent | sina
+  request_timeout_seconds: 5
+  realtime_interval_seconds: 15   # 实时盯盘抓取间隔
+  trading_only: true              # 仅在交易时段抓取
+
+# 默认风控参数（可被个股覆盖）
+risk:
+  stop_loss_pct: -7.0         # 止损线（百分比）
+  take_profit_pct: 15.0       # 止盈线（百分比）
+  max_position_pct: 20.0      # 单票仓位上限
+  trailing_stop_pct: 5.0      # 追踪止损回撤
+
+# 定时任务（CRON 表达式，秒级；使用上海时区）
+schedule:
+  pre_open_analyze: "0 15 9 * * 1-5"     # 09:15 盘前分析
+  open_check:       "0 35 9 * * 1-5"     # 09:35 开盘判定
+  midday_review:    "0 35 11 * * 1-5"    # 11:35 午盘小结
+  close_review:     "0 5 15 * * 1-5"     # 15:05 收盘复盘
+  daily_summary:    "0 0 20 * * *"       # 20:00 全市场每日总结
+
+# 微信消息通道
+wechat:
+  mode: "work_webhook"       # personal | work_webhook | none
+  # 企业微信群机器人 Webhook（mode=work_webhook 时使用）
+  webhook_url: "${WECHAT_WEBHOOK_URL}"
+  # 个人微信（mode=personal 时使用 openwechat 扫码登录）
+  personal:
+    hot_login_file: "data/wechat.hot"
+    listen_groups: []        # 监听的群名称
+    listen_friends: []       # 监听的好友昵称/备注
+  # 接收推送的目标（个人模式生效）
+  notify:
+    groups: []
+    users: []

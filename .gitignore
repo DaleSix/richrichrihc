@@ -1,0 +1,8 @@
+bin/
+data/
+*.db
+*.log
+configs/config.yaml
+.idea/
+.vscode/
+*.swp
